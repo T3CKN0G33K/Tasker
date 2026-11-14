@@ -139,14 +139,23 @@ fun PantryScreen(
     onItemOpenHandled: () -> Unit = {},
     onFullScreenDestinationChange: (Boolean) -> Unit = {}
 ) {
+    val context = LocalContext.current
     var searchQuery by remember { mutableStateOf("") }
     var isSearchExpanded by remember { mutableStateOf(false) }
     var selectedCategoryFilter by remember { mutableStateOf("All") }
     var itemToDetail by remember { mutableStateOf<PantryItem?>(null) }
     var itemToEdit by remember { mutableStateOf<PantryItem?>(null) }
     var showAddItemDialog by remember { mutableStateOf(false) }
+    var showPantryTutorial by remember { mutableStateOf(false) }
+    var pantryTutorialPage by remember { mutableIntStateOf(0) }
     val pantryListState = rememberLazyListState()
     var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        if (!UserPreferences.hasSeenPantryTutorial(context)) {
+            UserPreferences.markPantryTutorialSeen(context)
+            showPantryTutorial = true
+        }
+    }
     LaunchedEffect(Unit) {
         while (true) {
             delay(60_000)
@@ -326,6 +335,17 @@ fun PantryScreen(
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text("Add item", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            }
+
+                            TextButton(
+                                onClick = {
+                                    pantryTutorialPage = 0
+                                    showPantryTutorial = true
+                                },
+                                contentPadding = PaddingValues(horizontal = 8.dp),
+                                modifier = Modifier.height(40.dp)
+                            ) {
+                                Text("Help", color = appColors.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                             }
 
                             // Search Button
@@ -533,6 +553,85 @@ fun PantryScreen(
         )
     }
 
+    if (showPantryTutorial) {
+        PantryTutorialDialog(
+            page = pantryTutorialPage,
+            onPageChange = { pantryTutorialPage = it.coerceIn(0, 2) },
+            onDismiss = { showPantryTutorial = false },
+            onStartAdding = {
+                showPantryTutorial = false
+                showAddItemDialog = true
+            }
+        )
+    }
+
+}
+
+@Composable
+private fun PantryTutorialDialog(
+    page: Int,
+    onPageChange: (Int) -> Unit,
+    onDismiss: () -> Unit,
+    onStartAdding: () -> Unit
+) {
+    val colors = com.example.pantry.ui.theme.LocalAppColors.current
+    val pages = listOf(
+        "Add an item" to listOf(
+            "Tap Add item, enter the product name, then choose its stock unit (for toilet paper, use rolls).",
+            "Pick the tracking style that fits: Simple count for individual pieces, Approx. amount for partly used containers, or Usage over time when you know how much is used per day or week.",
+            "For usage estimates, make the stock unit and usage unit match. Enter package size, what is open now, and any sealed backups. Only mark an open package full when you know it is full."
+        ),
+        "Manage Supply" to listOf(
+            "Open a product's Details, then find Manage supply.",
+            "Used some records an approximate amount. For products tracked over time, you do not need to record every everyday use; the estimate updates as time passes.",
+            "Opened new moves one sealed package into use and keeps any leftover supply. Bought more adds packages and can record the price and purchase date."
+        ),
+        "Correct stock and learn" to listOf(
+            "Finished package is for a package that is actually empty. Confirmed full-to-empty packages can improve future estimates.",
+            "Correct stock estimate when the app's amount differs from what you see. Enter the open amount and sealed packages you really have.",
+            "Tracking settings lets you change the stock unit, package size, usage routine, and restock warning. You can reopen this guide anytime with Help on the Pantry screen."
+        )
+    )
+    val (title, guidance) = pages[page]
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colors.cardSurface,
+        titleContentColor = colors.textPrimary,
+        textContentColor = colors.textSecondary,
+        title = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Pantry quick guide", fontWeight = FontWeight.Bold)
+                Text("${page + 1} of ${pages.size} · $title", color = colors.primaryAccent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                guidance.forEachIndexed { index, line ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
+                        Text("${index + 1}.", color = colors.primaryAccent, fontWeight = FontWeight.Bold)
+                        Text(line, color = colors.textPrimary, fontSize = 14.sp, lineHeight = 20.sp)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            if (page < pages.lastIndex) {
+                TextButton(onClick = { onPageChange(page + 1) }) { Text("Next", color = colors.primaryAccent) }
+            } else {
+                TextButton(onClick = onStartAdding) { Text("Add an item", color = colors.primaryAccent) }
+            }
+        },
+        dismissButton = {
+            Row {
+                if (page > 0) TextButton(onClick = { onPageChange(page - 1) }) { Text("Back", color = colors.textSecondary) }
+                TextButton(onClick = onDismiss) { Text(if (page == 0) "Close" else "Done", color = colors.textSecondary) }
+            }
+        }
+    )
 }
 
 @Composable
@@ -1254,8 +1353,30 @@ fun AddItemCenteredDialog(
                         PantryTrackingMode.CONSUMPTION, PantryTrackingMode.ACTIVITY -> !packageSize.isFinite() || packageSize <= 0 || !currentAmount.isFinite() || currentAmount < 0 || currentAmount > packageSize || backups == null || backups < 0 || dailyRate == null || restockDays == null || !restockDays.isFinite() || restockDays < 0
                     }
                     val validPrice = priceText.isBlank() || (priceText.toDoubleOrNull()?.let { it.isFinite() && it >= 0 } == true)
-                    if (unit.isBlank() || !parsedPrice.isFinite() || parsedPrice < 0 || !validPrice || !quantityStep.isFinite() || quantityStep <= 0 || !target.isFinite() || target < 0 || !threshold.isFinite() || threshold < 0 || invalidTracking) {
-                        Toast.makeText(context, "Check the item name, stock amount, package size, usage conversion, and restock target.", Toast.LENGTH_SHORT).show()
+                    val validationMessage = when {
+                        name.isBlank() -> "Enter a product name."
+                        unit.isBlank() -> "Enter the stock unit, such as rolls, bottles, or bags."
+                        !validPrice || !parsedPrice.isFinite() || parsedPrice < 0 -> "Enter a valid nonnegative package price, or leave it blank."
+                        !quantityStep.isFinite() || quantityStep <= 0 -> "Enter a quantity step greater than zero."
+                        !target.isFinite() || target < 0 || !threshold.isFinite() || threshold < 0 -> "Enter valid nonnegative restock amounts."
+                        trackingMode == PantryTrackingMode.COUNT && invalidTracking -> "Enter a whole-number stock count and a valid package/restock amount."
+                        trackingMode == PantryTrackingMode.PACKAGE && invalidTracking -> "Enter a package size, an open amount no larger than that size, and a nonnegative sealed-package count."
+                        trackingMode in setOf(PantryTrackingMode.CONSUMPTION, PantryTrackingMode.ACTIVITY) &&
+                            (!packageSize.isFinite() || packageSize <= 0 || !currentAmount.isFinite() || currentAmount < 0 || currentAmount > packageSize || backups == null || backups < 0) ->
+                            "Check package size, amount in the open package, and sealed-package count."
+                        trackingMode in setOf(PantryTrackingMode.CONSUMPTION, PantryTrackingMode.ACTIVITY) &&
+                            (uses == null || !uses.isFinite() || uses <= 0 || perUse == null || !perUse.isFinite() || perUse <= 0 || useUnitText.isBlank()) ->
+                            "Enter a positive usage amount and its unit, such as 1 roll per week."
+                        trackingMode in setOf(PantryTrackingMode.CONSUMPTION, PantryTrackingMode.ACTIVITY) && dailyRate == null ->
+                            "Usage unit '${useUnitText.trim()}' does not match stock unit '${unit.trim()}'. Use the same unit or enter a known conversion."
+                        trackingMode in setOf(PantryTrackingMode.CONSUMPTION, PantryTrackingMode.ACTIVITY) &&
+                            (restockDays == null || !restockDays.isFinite() || restockDays < 0) ->
+                            "Enter a valid nonnegative restock warning in days."
+                        invalidTracking -> "Check the stock amount and restock settings."
+                        else -> null
+                    }
+                    if (validationMessage != null) {
+                        Toast.makeText(context, validationMessage, Toast.LENGTH_LONG).show()
                         return@Button
                     }
 

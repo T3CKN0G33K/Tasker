@@ -27,6 +27,7 @@ object UserPreferences {
     private const val KEY_DEFAULT_INVENTORY_STEP = "default_inventory_step"
     private const val KEY_THEME_PREFERENCE = "theme_preference"
     private const val KEY_NOTIFIED_UPDATE_VERSION = "notified_update_version"
+    private const val KEY_PANTRY_TUTORIAL_SEEN = "pantry_tutorial_seen"
     private const val PREF_STOCK_NOTIFIED_PREFIX = "stock_notified_"
     private const val PREF_RESTOCK_SNOOZE_PREFIX = "restock_snooze_"
 
@@ -127,6 +128,13 @@ object UserPreferences {
 
     fun saveLastNotifiedUpdateVersion(context: Context, version: String) {
         getPrefs(context).edit().putString(KEY_NOTIFIED_UPDATE_VERSION, version).apply()
+    }
+
+    fun hasSeenPantryTutorial(context: Context): Boolean =
+        getPrefs(context).getBoolean(KEY_PANTRY_TUTORIAL_SEEN, false)
+
+    fun markPantryTutorialSeen(context: Context) {
+        getPrefs(context).edit().putBoolean(KEY_PANTRY_TUTORIAL_SEEN, true).apply()
     }
 
     fun saveGlassSettings(context: Context, settings: TaskbarGlassSettings) {

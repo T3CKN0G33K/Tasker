@@ -16,8 +16,8 @@ android {
         applicationId = "com.example.tasker"
         minSdk = 26
         targetSdk = 36
-        versionCode = 31
-        versionName = "1.30"
+        versionCode = 32
+        versionName = "1.31"
         // Public HTTPS origin only; never place Plaid credentials here.
         val plaidOrigin = providers.gradleProperty("plaidWorkerUrl").orElse("").get()
         require(plaidOrigin.isEmpty() || Regex("https://[A-Za-z0-9.-]+(?::443)?").matches(plaidOrigin)) {

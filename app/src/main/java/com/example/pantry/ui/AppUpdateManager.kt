@@ -97,7 +97,12 @@ object AppUpdateManager {
                         val assets = releaseObj.optJSONArray("assets")
 
                         if (assets != null && assets.length() > 0) {
-                            val downloadUrl = assets.getJSONObject(0).optString("browser_download_url", "")
+                            val apkAsset = (0 until assets.length())
+                                .asSequence()
+                                .map { assets.optJSONObject(it) }
+                                .filterNotNull()
+                                .firstOrNull { it.optString("name", "").endsWith(".apk", ignoreCase = true) }
+                            val downloadUrl = apkAsset?.optString("browser_download_url", "").orEmpty()
                             val notes = releaseObj.optString("body", "New GitHub release available!")
 
                             if (downloadUrl.isNotBlank()) {
