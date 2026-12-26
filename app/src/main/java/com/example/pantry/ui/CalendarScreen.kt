@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Today
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import androidx.compose.ui.Alignment
@@ -269,8 +270,10 @@ fun CalendarScreen(
 
     // Real-time Firestore Sync for Calendar Events (Purged Demo Fallbacks)
     LaunchedEffect(currentUser.householdId) {
+        isLoading = true
+        events = emptyList()
         currentUser.householdId?.let { hid ->
-            db.collection("households").document(hid).collection("events")
+            val listener = db.collection("households").document(hid).collection("events")
                 .addSnapshotListener { snapshot, _ ->
                     isLoading = false
                     if (snapshot != null) {
@@ -304,6 +307,11 @@ fun CalendarScreen(
                         items.forEach { scheduleEventReminder(context, it) }
                     }
                 }
+            try {
+                awaitCancellation()
+            } finally {
+                listener.remove()
+            }
         } ?: run {
             isLoading = false
         }
@@ -401,12 +409,35 @@ fun CalendarScreen(
                             currentMonth = moved.get(Calendar.MONTH)
                             selectedDay = moved.get(Calendar.DAY_OF_MONTH)
                         }) { Icon(Icons.Default.ChevronLeft, contentDescription = "Previous day") }
-                        Text(
-                            text = LocalDate.parse(selectedDateString).format(DateTimeFormatter.ofPattern("EEEE, MMM d, yyyy", Locale.US)),
-                            color = appColors.textPrimary,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable {
+                                    val selectedDate = LocalDate.parse(selectedDateString)
+                                    DatePickerDialog(
+                                        context,
+                                        { _, year, month, day ->
+                                            currentYear = year
+                                            currentMonth = month
+                                            selectedDay = day
+                                        },
+                                        selectedDate.year,
+                                        selectedDate.monthValue - 1,
+                                        selectedDate.dayOfMonth
+                                    ).show()
+                                }
+                                .padding(horizontal = 8.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = LocalDate.parse(selectedDateString).format(DateTimeFormatter.ofPattern("EEEE, MMM d, yyyy", Locale.US)),
+                                color = appColors.textPrimary,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Icon(Icons.Default.Event, contentDescription = "Choose date", tint = appColors.primaryAccent, modifier = Modifier.size(18.dp))
+                        }
                         IconButton(onClick = {
                             val moved = Calendar.getInstance().apply {
                                 set(currentYear, currentMonth, selectedDay)
@@ -439,7 +470,7 @@ fun CalendarScreen(
                         } else {
                             currentMonth -= 1
                         }
-                        selectedDay = 1
+                        selectedDay = selectedDay.coerceAtMost(YearMonth.of(currentYear, currentMonth + 1).lengthOfMonth())
                     },
                     onMonthNext = {
                         if (currentMonth == 11) {
@@ -448,7 +479,7 @@ fun CalendarScreen(
                         } else {
                             currentMonth += 1
                         }
-                        selectedDay = 1
+                        selectedDay = selectedDay.coerceAtMost(YearMonth.of(currentYear, currentMonth + 1).lengthOfMonth())
                     },
                     onSelectDay = { y, m, d ->
                         currentYear = y
@@ -528,7 +559,7 @@ fun CalendarScreen(
                     }
                 }
             } else {
-                items(displayedEvents, key = { it.id }) { eventItem ->
+                items(displayedEvents, key = { "${it.id}@${it.occurrenceDate ?: it.date}" }) { eventItem ->
                     AgendaEventCard(
                         eventItem = eventItem,
                         onOpen = {
@@ -1253,22 +1284,29 @@ fun AddEventCenteredDialog(
             )
 
             // Date Picker Field
-            OutlinedTextField(
-                value = dateText,
-                onValueChange = {},
-                label = { Text("DATE", color = Color(0xFF38BDF8), fontSize = 10.sp, fontWeight = FontWeight.Bold) },
-                trailingIcon = { Icon(Icons.Default.Event, contentDescription = null, tint = Color(0xFF38BDF8)) },
-                modifier = Modifier.fillMaxWidth().clickable {
+            OutlinedButton(
+                onClick = {
                     val date = runCatching { LocalDate.parse(dateText) }.getOrDefault(LocalDate.now())
                     DatePickerDialog(context, { _, year, month, day ->
                         dateText = String.format(Locale.US, "%04d-%02d-%02d", year, month + 1, day)
                     }, date.year, date.monthValue - 1, date.dayOfMonth).show()
                 },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                 shape = RoundedCornerShape(14.dp),
-                singleLine = true,
-                readOnly = true,
-                colors = inputColors
-            )
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(horizontalAlignment = Alignment.Start) {
+                        Text("DATE", color = Color(0xFF38BDF8), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text(dateText, color = Color.White, fontSize = 16.sp)
+                    }
+                    Icon(Icons.Default.Event, contentDescription = "Choose event date", tint = Color(0xFF38BDF8))
+                }
+            }
 
             Box {
                 OutlinedButton(onClick = { showRepeatOptions = true }, modifier = Modifier.fillMaxWidth()) {
@@ -1294,11 +1332,8 @@ fun AddEventCenteredDialog(
 
             // Start & End Time Split Row
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    value = startTimeText,
-                    onValueChange = {},
-                    label = { Text("START TIME", color = Color(0xFF38BDF8), fontSize = 10.sp, fontWeight = FontWeight.Bold) },
-                    modifier = Modifier.weight(1f).clickable {
+                OutlinedButton(
+                    onClick = {
                         val time = runCatching { SimpleDateFormat("h:mm a", Locale.US).parse(startTimeText) }.getOrNull()
                         val cal = Calendar.getInstance().apply { if (time != null) this.time = time }
                         TimePickerDialog(context, { _, hour, minute ->
@@ -1306,16 +1341,17 @@ fun AddEventCenteredDialog(
                             startTimeText = SimpleDateFormat("h:mm a", Locale.US).format(cal.time)
                         }, cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE), false).show()
                     },
+                    modifier = Modifier.weight(1f).heightIn(min = 56.dp),
                     shape = RoundedCornerShape(14.dp),
-                    singleLine = true,
-                    readOnly = true,
-                    colors = inputColors
-                )
-                OutlinedTextField(
-                    value = endTimeText,
-                    onValueChange = {},
-                    label = { Text("END TIME", color = Color(0xFF38BDF8), fontSize = 10.sp, fontWeight = FontWeight.Bold) },
-                    modifier = Modifier.weight(1f).clickable {
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
+                        Text("START TIME", color = Color(0xFF38BDF8), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text(startTimeText, color = Color.White, fontSize = 15.sp)
+                    }
+                }
+                OutlinedButton(
+                    onClick = {
                         val time = runCatching { SimpleDateFormat("h:mm a", Locale.US).parse(endTimeText) }.getOrNull()
                         val cal = Calendar.getInstance().apply { if (time != null) this.time = time }
                         TimePickerDialog(context, { _, hour, minute ->
@@ -1323,11 +1359,15 @@ fun AddEventCenteredDialog(
                             endTimeText = SimpleDateFormat("h:mm a", Locale.US).format(cal.time)
                         }, cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE), false).show()
                     },
+                    modifier = Modifier.weight(1f).heightIn(min = 56.dp),
                     shape = RoundedCornerShape(14.dp),
-                    singleLine = true,
-                    readOnly = true,
-                    colors = inputColors
-                )
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
+                        Text("END TIME", color = Color(0xFF38BDF8), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text(endTimeText.ifBlank { "Optional" }, color = if (endTimeText.isBlank()) Color(0xFF64748B) else Color.White, fontSize = 15.sp)
+                    }
+                }
             }
 
             // Location / Details Field

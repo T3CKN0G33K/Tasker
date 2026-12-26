@@ -1,0 +1,20 @@
+===================================================================
+TASKER / PANTRY TRACKER - RELEASE NOTES (v1.31.1 - Build 33)
+===================================================================
+Release Date: December 26, 2026
+APK Asset: Tasker_v1.31.1_Build33.apk
+Version Name: 1.31.1
+Version Code: 33
+
+-------------------------------------------------------------------
+CALENDAR DATE SELECTION AND RELIABILITY (v1.31.0 -> v1.31.1)
+-------------------------------------------------------------------
+
+• Added a date picker to the selected-date control in Agenda and Day views.
+• Made event date and time picker controls reliably tappable in the event editor.
+• Month navigation keeps the selected day where possible and adjusts for shorter months.
+• Fixed repeated calendar events colliding on list item keys.
+• Calendar Firestore listeners now clean up when the household changes or the screen closes.
+• Replaced stale version labels with the version name and build number from the app package.
+
+===================================================================

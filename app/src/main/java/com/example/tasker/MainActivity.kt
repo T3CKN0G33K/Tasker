@@ -47,7 +47,7 @@ import com.google.firebase.firestore.firestore
 
 data class AppUpdateInfo(
     val versionCode: Long = 0,
-    val versionName: String = "v1.29",
+    val versionName: String = "v${BuildConfig.VERSION_NAME}",
     val releaseNotes: String = "",
     val driveUrl: String = ""
 )
@@ -150,8 +150,8 @@ class MainActivity : ComponentActivity() {
                         if (remoteCode > currentCode) {
                             pendingUpdate = AppUpdateInfo(
                                 versionCode = remoteCode,
-                                versionName = snapshot.getString("latestVersionName") ?: "v1.29",
-                                releaseNotes = snapshot.getString("releaseNotes") ?: "• Vector Glass UI Redesign across all 5 tabs\n• Real-Time Cloud Firestore Sync for Pantry, Board & Bills\n• Dynamic Seasonal Theme Engine (Halloween, Thanksgiving, Christmas, New Year)\n• Scope-Aware Calendar Agenda & Alarm Scheduler\n• Past Monthly Budget Archives & Read-Only Protection\n• Wi-Fi Master Admin PIN Unlock & Credential Editor",
+                                versionName = snapshot.getString("latestVersionName") ?: "v${BuildConfig.VERSION_NAME}",
+                                releaseNotes = snapshot.getString("releaseNotes") ?: "Calendar date selection and event editing fixes, plus stability improvements.",
                                 driveUrl = snapshot.getString("driveUrl") ?: "https://drive.google.com"
                             )
                         } else {
@@ -294,7 +294,7 @@ fun GoogleDriveOtaUpdateDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "WHAT'S NEW (v1.28 → ${updateInfo.versionName})",
+                    text = "WHAT'S NEW (v${BuildConfig.VERSION_NAME} → ${updateInfo.versionName})",
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFF64748B),
@@ -311,7 +311,7 @@ fun GoogleDriveOtaUpdateDialog(
                 ) {
                     Text(
                         text = updateInfo.releaseNotes.ifBlank {
-                            "• Full Vector Glass UI redesign across all 5 tabs\n• Real-Time Cloud Firestore Sync for Pantry, Board & Bills\n• Dynamic Seasonal Theme Engine (Halloween, Thanksgiving, Christmas, New Year)\n• Scope-Aware Calendar Agenda & Alarm Scheduler\n• Past Monthly Budget Archives & Read-Only Protection\n• Wi-Fi Master Admin PIN Unlock & Credential Editor"
+                            "Calendar date selection and event editing fixes, plus stability improvements."
                         },
                         fontSize = 12.sp,
                         color = Color(0xFFCBD5E1),

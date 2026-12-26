@@ -20,6 +20,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.tasker.R
+import com.example.tasker.BuildConfig
 
 @Composable
 fun WelcomeScreen(
@@ -165,7 +166,7 @@ fun WelcomeScreen(
 
                 // Footer
                 Text(
-                    text = "v1.28 • Local Ledger Build",
+                    text = "v${BuildConfig.VERSION_NAME} • Build ${BuildConfig.VERSION_CODE}",
                     fontSize = 11.sp,
                     color = Color(0xFF64748B),
                     fontWeight = FontWeight.Medium
